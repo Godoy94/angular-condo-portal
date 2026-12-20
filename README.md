@@ -1,59 +1,82 @@
-# AngularCondoPortal
+# CondoVivo — Portal de Gestão de Condomínio
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.2.
+Portal web completo de gestão condominial desenvolvido em **Angular 22** (standalone components, Signals, novo control flow `@if`/`@for`, `inject()`, rotas lazy-loaded e Reactive Forms) com interface responsiva, acessível e 100% em português (pt-BR).
 
-## Development server
+![Captura de tela do CondoVivo — Painel Geral](docs/screenshot.png)
 
-To start a local development server, run:
+## Funcionalidades
 
-```bash
-ng serve
+- **Painel Geral (`/painel`)**:
+  - 5 indicadores principais (Encomendas pendentes, Reservas na semana, Ocorrências abertas, Enquetes ativas e Saldo do fundo de reserva).
+  - Gráfico SVG comparativo mensal de Receitas × Despesas e lista de próximas reservas.
+  - **Mural de Avisos** com filtro por categoria (`Todos`, `Manutenção`, `Segurança`, `Assembleia`, `Convivência`) e busca sincronizados na URL (`?categoria=...&q=...`), além de publicação/remoção de avisos no modo Síndico.
+- **Reservas de Espaços (`/reservas`)**:
+  - Catálogo de áreas comuns (`Salão de Festas`, `Churrasqueira Gourmet`, `Quadra Poliesportiva`, `Espaço Coworking`, `Pet Place`) com capacidade máxima, taxa e regras.
+  - Formulário reativo com validação dinâmica de capacidade e **detecção automática de conflitos** (mesmo espaço, data e período).
+  - Filtro por espaço e status (`Confirmada` / `Cancelada`) com cancelamento que libera o horário.
+- **Portaria & Encomendas (`/encomendas`)**:
+  - Registro de entregas recebidas pela portaria com geração automática de **código de retirada de 6 dígitos**.
+  - Filtros por status e busca por unidade, morador, rastreio ou código, com confirmação inline de retirada registrando responsável e data/hora.
+- **Ocorrências (`/ocorrencias`)**:
+  - Abertura de chamados por categoria (`Hidráulica`, `Elétrica`, `Elevador`, `Limpeza`, `Convivência`) e prioridade (`Baixa`, `Média`, `Alta`).
+  - Fluxo de atualização de status (`Aberta` → `Em andamento` → `Resolvida`) para o Síndico e comentários de acompanhamento.
+- **Assembleia & Enquetes (`/enquetes`)**:
+  - Votação digital por unidade com **bloqueio de voto duplicado**, barras percentuais em tempo real e indicador de quórum.
+  - Criação de novas enquetes via Reactive Form no modo Síndico.
+- **Prestação de Contas (`/financeiro`)**:
+  - Transparência mensal com receitas, despesas, saldo do período e inadimplência (%).
+  - Gráficos SVG acessíveis (Receitas × Despesas por mês e distribuição de despesas por categoria).
+  - Tabela filtrável de lançamentos (mês, tipo e busca) com **exportação para CSV**.
+- **Experiência & Acessibilidade**:
+  - Alternância de perfil (**Síndico** vs. **Morador — Unidade 402 · Bloco A**) refletindo permissões reais na interface.
+  - Tema claro/escuro persistido em `localStorage`, navegação responsiva (sidebar no desktop e drawer no mobile) e botão **Restaurar dados demo**.
+
+## Stack
+
+- **Angular 22** (Standalone Components, Signals, Control Flow `@if`/`@for`, Router lazy loading, Reactive Forms)
+- **TypeScript** (strict mode)
+- **SCSS** com variáveis CSS para tema claro/escuro
+- **Vitest** + Angular TestBed (63 testes unitários e de componentes)
+- **angular-eslint** (ESLint + regras de acessibilidade de templates)
+- **GitHub Actions** (CI automático em push e PR com Node 22)
+
+## Estrutura de pastas
+
+```text
+src/app/
+├── core/
+│   ├── data/          # Dados iniciais realistas (seed-data.ts)
+│   ├── models/        # Interfaces e tipos TypeScript
+│   ├── services/      # CondoStoreService (Signals + localStorage), ThemeService, ToastService
+│   └── utils/         # Formatadores pt-BR/BRL, gerador de código, CSV e validadores customizados
+├── shared/
+│   └── components/    # StatusBadge, EmptyState, ToastContainer e gráficos SVG acessíveis
+└── features/
+    ├── dashboard/     # /painel
+    ├── reservations/  # /reservas
+    ├── packages/      # /encomendas
+    ├── occurrences/   # /ocorrencias
+    ├── polls/         # /enquetes
+    └── finance/       # /financeiro
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+## Como executar localmente
 
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+Pré-requisito: **Node.js 22+** e npm.
 
 ```bash
-ng generate component component-name
+# Instalar dependências
+npm install
+
+# Rodar servidor de desenvolvimento (http://localhost:4200)
+npm start
+
+# Executar linter (ESLint + acessibilidade)
+npm run lint
+
+# Executar suíte de testes unitários e de componentes
+npm test
+
+# Gerar build de produção
+npm run build
 ```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.

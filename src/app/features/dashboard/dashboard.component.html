@@ -1,0 +1,236 @@
+<section aria-labelledby="dashboard-heading">
+  <div class="page-header">
+    <div>
+      <h1 id="dashboard-heading" class="page-title">Painel Geral</h1>
+      <p class="page-subtitle">
+        Visão consolidada do Residencial Parque das Palmeiras · Olá, {{ store.activeProfile().name }}
+      </p>
+    </div>
+    <div class="header-actions">
+      <a routerLink="/reservas" class="btn btn-secondary">Nova reserva</a>
+      @if (store.isSindico()) {
+        <button type="button" class="btn btn-primary" (click)="toggleNoticeForm()">
+          {{ showNoticeForm() ? 'Fechar formulário' : '+ Publicar aviso' }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="kpi-grid" aria-label="Indicadores principais do condomínio">
+    <article class="kpi-card kpi-accent-warning">
+      <span class="kpi-label">Encomendas pendentes</span>
+      <span class="kpi-value">{{ store.pendingPackagesCount() }}</span>
+      <a routerLink="/encomendas" class="kpi-meta">Ver na portaria →</a>
+    </article>
+
+    <article class="kpi-card kpi-accent-primary">
+      <span class="kpi-label">Reservas na semana</span>
+      <span class="kpi-value">{{ store.confirmedReservationsCount() }}</span>
+      <a routerLink="/reservas" class="kpi-meta">Agenda de espaços →</a>
+    </article>
+
+    <article class="kpi-card kpi-accent-danger">
+      <span class="kpi-label">Ocorrências abertas</span>
+      <span class="kpi-value">{{ store.openOccurrencesCount() }}</span>
+      <a routerLink="/ocorrencias" class="kpi-meta">Acompanhar chamados →</a>
+    </article>
+
+    <article class="kpi-card kpi-accent-info">
+      <span class="kpi-label">Enquetes ativas</span>
+      <span class="kpi-value">{{ store.activePollsCount() }}</span>
+      <a routerLink="/enquetes" class="kpi-meta">Participar da votação →</a>
+    </article>
+
+    <article class="kpi-card kpi-accent-success">
+      <span class="kpi-label">Fundo de reserva</span>
+      <span class="kpi-value">{{ formatBRL(store.reserveFundBalance()) }}</span>
+      <a routerLink="/financeiro" class="kpi-meta">Prestação de contas →</a>
+    </article>
+  </div>
+
+  <!-- Overview Grid: Mini Finance Chart + Upcoming Reservations -->
+  <div class="overview-grid">
+    <section class="card" aria-labelledby="mini-chart-title">
+      <div class="card-header">
+        <div>
+          <h2 id="mini-chart-title" class="card-title">Balanço Financeiro Mensal</h2>
+          <p class="card-subtitle">Receitas × Despesas dos últimos 6 meses</p>
+        </div>
+        <a routerLink="/financeiro" class="btn btn-ghost btn-sm">Detalhar →</a>
+      </div>
+      <app-finance-bar-chart [data]="store.monthlySummaries()" [compact]="true" />
+    </section>
+
+    <section class="card" aria-labelledby="upcoming-title">
+      <div class="card-header">
+        <div>
+          <h2 id="upcoming-title" class="card-title">Próximas Reservas</h2>
+          <p class="card-subtitle">Agenda confirmada de áreas comuns</p>
+        </div>
+        <a routerLink="/reservas" class="btn btn-ghost btn-sm">Ver todas →</a>
+      </div>
+
+      @if (upcomingReservations().length === 0) {
+        <app-empty-state
+          icon="📅"
+          title="Nenhuma reserva confirmada"
+          description="Os espaços comuns estão livres nos próximos dias."
+        />
+      } @else {
+        <ul class="upcoming-list">
+          @for (res of upcomingReservations(); track res.id) {
+            <li class="upcoming-item">
+              <div>
+                <div class="upcoming-area">{{ getAreaName(res.areaId) }}</div>
+                <div class="upcoming-meta">
+                  {{ res.unit }} · {{ res.guests }} convidados
+                </div>
+              </div>
+              <div class="upcoming-date">
+                <strong>{{ formatDate(res.date) }}</strong>
+                <app-status-badge [label]="res.period" tone="primary" />
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  </div>
+
+  <!-- Mural de Avisos -->
+  <section class="card mural-section" aria-labelledby="mural-title">
+    <div class="card-header">
+      <div>
+        <h2 id="mural-title" class="card-title">Mural de Avisos</h2>
+        <p class="card-subtitle">Comunicados oficiais da administração e síndico</p>
+      </div>
+      @if (!store.isSindico()) {
+        <span class="role-hint">
+          Modo Morador · alterne para <strong>Síndico</strong> no menu para publicar avisos
+        </span>
+      }
+    </div>
+
+    @if (showNoticeForm() && store.isSindico()) {
+      <form class="notice-form" [formGroup]="noticeForm" (ngSubmit)="submitNotice()" novalidate>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="notice-title" class="form-label">Título do aviso</label>
+            <input
+              id="notice-title"
+              type="text"
+              class="form-input"
+              formControlName="title"
+              placeholder="Ex.: Manutenção programada da piscina"
+            />
+            @if (noticeForm.controls.title.touched && noticeForm.controls.title.invalid) {
+              <span class="form-error">Informe um título com pelo menos 5 caracteres.</span>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="notice-category" class="form-label">Categoria</label>
+            <select id="notice-category" class="form-select" formControlName="category">
+              @for (cat of noticeCategories; track cat) {
+                <option [value]="cat">{{ cat }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="form-field full-width">
+            <label for="notice-content" class="form-label">Comunicado</label>
+            <textarea
+              id="notice-content"
+              class="form-textarea"
+              formControlName="content"
+              placeholder="Descreva datas, horários e orientações aos moradores..."
+            ></textarea>
+            @if (noticeForm.controls.content.touched && noticeForm.controls.content.invalid) {
+              <span class="form-error">Informe o conteúdo com pelo menos 10 caracteres.</span>
+            }
+          </div>
+        </div>
+
+        <label class="checkbox-row" for="notice-pinned">
+          <input id="notice-pinned" type="checkbox" formControlName="pinned" />
+          <span>Fixar aviso no topo do mural</span>
+        </label>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" (click)="toggleNoticeForm()">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Publicar aviso</button>
+        </div>
+      </form>
+    }
+
+    <div class="filter-bar">
+      <div class="chip-group" role="group" aria-label="Filtrar avisos por categoria">
+        @for (cat of categories; track cat) {
+          <button
+            type="button"
+            class="chip"
+            [class.active]="selectedCategory() === cat"
+            (click)="selectCategory(cat)"
+          >
+            {{ cat }}
+          </button>
+        }
+      </div>
+
+      <div class="search-box">
+        <label for="notice-search" class="sr-only">Buscar avisos</label>
+        <input
+          id="notice-search"
+          type="search"
+          class="form-input"
+          [value]="searchQuery()"
+          (input)="onSearchInput($event)"
+          placeholder="Buscar por título ou palavra-chave..."
+        />
+      </div>
+    </div>
+
+    @if (filteredNotices().length === 0) {
+      <app-empty-state
+        icon="📌"
+        title="Nenhum aviso encontrado"
+        description="Ajuste a categoria ou limpe o campo de busca para visualizar todos os comunicados."
+      />
+    } @else {
+      <div class="notices-grid">
+        @for (notice of filteredNotices(); track notice.id) {
+          <article class="notice-card" [class.pinned]="notice.pinned">
+            <div class="notice-top">
+              <div class="notice-badges">
+                <app-status-badge
+                  [label]="notice.category"
+                  [tone]="getCategoryTone(notice.category)"
+                />
+                @if (notice.pinned) {
+                  <app-status-badge label="Fixado" tone="primary" />
+                }
+              </div>
+              @if (store.isSindico()) {
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm"
+                  (click)="removeNotice(notice.id)"
+                  [attr.aria-label]="'Remover aviso ' + notice.title"
+                >
+                  Remover
+                </button>
+              }
+            </div>
+            <h3 class="notice-title">{{ notice.title }}</h3>
+            <p class="notice-body">{{ notice.content }}</p>
+            <footer class="notice-footer">
+              <span>{{ notice.author }}</span>
+              <span>{{ formatDateTime(notice.createdAt) }}</span>
+            </footer>
+          </article>
+        }
+      </div>
+    }
+  </section>
+</section>

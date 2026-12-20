@@ -1,0 +1,218 @@
+<section aria-labelledby="polls-heading">
+  <div class="page-header">
+    <div>
+      <h1 id="polls-heading" class="page-title">Assembleia & Enquetes</h1>
+      <p class="page-subtitle">
+        Votação digital por unidade com controle de quórum · Votando como
+        <strong>{{ store.activeProfile().unit }}</strong>
+      </p>
+    </div>
+    @if (store.isSindico()) {
+      <button type="button" class="btn btn-primary" (click)="toggleCreateForm()">
+        {{ showCreateForm() ? 'Fechar formulário' : '+ Nova enquete' }}
+      </button>
+    }
+  </div>
+
+  @if (showCreateForm() && store.isSindico()) {
+    <section class="card create-poll-card" aria-labelledby="create-poll-title">
+      <div class="card-header">
+        <h2 id="create-poll-title" class="card-title">Abrir Nova Enquete de Assembleia</h2>
+      </div>
+      <form [formGroup]="pollForm" (ngSubmit)="submitPoll()" novalidate>
+        <div class="form-grid">
+          <div class="form-field full-width">
+            <label for="poll-title" class="form-label">Pauta / Pergunta</label>
+            <input
+              id="poll-title"
+              type="text"
+              class="form-input"
+              formControlName="title"
+              placeholder="Ex.: Instalação de carregadores para veículos elétricos"
+            />
+            @if (pollForm.controls.title.touched && pollForm.controls.title.invalid) {
+              <span class="form-error">Informe o título com pelo menos 6 caracteres.</span>
+            }
+          </div>
+
+          <div class="form-field full-width">
+            <label for="poll-desc" class="form-label">Descrição e contexto</label>
+            <textarea
+              id="poll-desc"
+              class="form-textarea"
+              formControlName="description"
+              placeholder="Explique valores, prazos e impactos para o condomínio..."
+            ></textarea>
+            @if (pollForm.controls.description.touched && pollForm.controls.description.invalid) {
+              <span class="form-error">Informe a descrição com pelo menos 10 caracteres.</span>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="poll-deadline" class="form-label">Prazo de encerramento</label>
+            <input id="poll-deadline" type="date" class="form-input" formControlName="deadline" />
+          </div>
+
+          <div class="form-field">
+            <label for="poll-quorum" class="form-label">Meta de quórum (unidades)</label>
+            <input
+              id="poll-quorum"
+              type="number"
+              min="10"
+              max="80"
+              class="form-input"
+              formControlName="quorumTarget"
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="poll-opt1" class="form-label">Opção 1</label>
+            <input
+              id="poll-opt1"
+              type="text"
+              class="form-input"
+              formControlName="option1"
+              placeholder="Ex.: Aprovar proposta integral"
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="poll-opt2" class="form-label">Opção 2</label>
+            <input
+              id="poll-opt2"
+              type="text"
+              class="form-input"
+              formControlName="option2"
+              placeholder="Ex.: Aprovar com ajustes"
+            />
+          </div>
+
+          <div class="form-field full-width">
+            <label for="poll-opt3" class="form-label">Opção 3 (opcional)</label>
+            <input
+              id="poll-opt3"
+              type="text"
+              class="form-input"
+              formControlName="option3"
+              placeholder="Ex.: Adiar deliberação"
+            />
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" (click)="toggleCreateForm()">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Publicar enquete</button>
+        </div>
+      </form>
+    </section>
+  }
+
+  <div class="filter-bar">
+    <div class="chip-group" role="group" aria-label="Filtrar enquetes por status">
+      <button
+        type="button"
+        class="chip"
+        [class.active]="statusFilter() === 'all'"
+        (click)="statusFilter.set('all')"
+      >
+        Todas
+      </button>
+      <button
+        type="button"
+        class="chip"
+        [class.active]="statusFilter() === 'Ativa'"
+        (click)="statusFilter.set('Ativa')"
+      >
+        Ativas
+      </button>
+      <button
+        type="button"
+        class="chip"
+        [class.active]="statusFilter() === 'Encerrada'"
+        (click)="statusFilter.set('Encerrada')"
+      >
+        Encerradas
+      </button>
+    </div>
+  </div>
+
+  @if (filteredPolls().length === 0) {
+    <app-empty-state
+      icon="🗳️"
+      title="Nenhuma enquete encontrada"
+      description="Não há votações para o filtro escolhido."
+    />
+  } @else {
+    <div class="polls-grid">
+      @for (poll of filteredPolls(); track poll.id) {
+        <article class="card poll-card">
+          <div class="poll-head">
+            <app-status-badge
+              [label]="poll.status"
+              [tone]="poll.status === 'Ativa' ? 'success' : 'neutral'"
+            />
+            <span class="poll-deadline">Encerra em {{ formatDate(poll.deadline) }}</span>
+          </div>
+
+          <h2 class="poll-title">{{ poll.title }}</h2>
+          <p class="poll-desc">{{ poll.description }}</p>
+
+          <!-- Quorum progress -->
+          <div class="quorum-box">
+            <div class="quorum-meta">
+              <span>Quórum: {{ getTotalVotes(poll) }} / {{ poll.quorumTarget }} unidades</span>
+              <strong>{{ getQuorumPercent(poll) }}%</strong>
+            </div>
+            <div
+              class="progress-track"
+              role="progressbar"
+              [attr.aria-valuenow]="getQuorumPercent(poll)"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              [attr.aria-label]="'Progresso do quórum da enquete ' + poll.title"
+            >
+              <div class="progress-fill" [style.width.%]="getQuorumPercent(poll)"></div>
+            </div>
+          </div>
+
+          <!-- Options -->
+          <div class="options-list">
+            @for (opt of poll.options; track opt.id) {
+              @let pct = getOptionPercent(poll, opt.votes);
+              @let chosen = getVotedOptionId(poll) === opt.id;
+              <div class="option-row" [class.chosen]="chosen">
+                <div class="option-top">
+                  <span class="option-label">
+                    {{ opt.label }}
+                    @if (chosen) {
+                      <span class="voted-tag">Seu voto</span>
+                    }
+                  </span>
+                  <span class="option-pct">{{ pct }}% ({{ opt.votes }})</span>
+                </div>
+                <div class="option-bar-track" aria-hidden="true">
+                  <div class="option-bar-fill" [style.width.%]="pct"></div>
+                </div>
+                @if (poll.status === 'Ativa' && !getVotedOptionId(poll)) {
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm vote-btn"
+                    (click)="vote(poll.id, opt.id)"
+                  >
+                    Votar nesta opção
+                  </button>
+                }
+              </div>
+            }
+          </div>
+
+          @if (getVotedOptionId(poll)) {
+            <p class="voted-note">
+              ✓ A {{ store.activeProfile().unit }} já registrou voto nesta enquete.
+            </p>
+          }
+        </article>
+      }
+    </div>
+  }
+</section>

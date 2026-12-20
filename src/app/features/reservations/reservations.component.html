@@ -1,0 +1,250 @@
+<section aria-labelledby="reservations-heading">
+  <div class="page-header">
+    <div>
+      <h1 id="reservations-heading" class="page-title">Reservas de Espaços</h1>
+      <p class="page-subtitle">
+        Consulte regras, capacidade e agende as áreas comuns com verificação automática de conflitos
+      </p>
+    </div>
+  </div>
+
+  <!-- Common Areas Catalog -->
+  <div class="areas-grid" aria-label="Catálogo de áreas comuns">
+    @for (area of store.commonAreas; track area.id) {
+      <article class="card area-card" [class.selected]="selectedAreaId() === area.id">
+        <div class="area-top">
+          <h2 class="area-name">{{ area.name }}</h2>
+          <app-status-badge
+            [label]="area.fee > 0 ? formatBRL(area.fee) : 'Gratuito'"
+            [tone]="area.fee > 0 ? 'warning' : 'success'"
+          />
+        </div>
+        <p class="area-desc">{{ area.description }}</p>
+        <div class="area-cap">Capacidade máxima: <strong>{{ area.capacity }} pessoas</strong></div>
+        <ul class="area-rules">
+          @for (rule of area.rules; track rule) {
+            <li>{{ rule }}</li>
+          }
+        </ul>
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm area-btn"
+          (click)="pickAreaForBooking(area.id)"
+        >
+          {{ selectedAreaId() === area.id ? 'Espaço selecionado' : 'Reservar este espaço' }}
+        </button>
+      </article>
+    }
+  </div>
+
+  <div class="booking-layout">
+    <!-- Booking Form -->
+    <section class="card" aria-labelledby="booking-form-title">
+      <div class="card-header">
+        <div>
+          <h2 id="booking-form-title" class="card-title">Nova Reserva</h2>
+          <p class="card-subtitle">
+            Selecionado: <strong>{{ selectedArea().name }}</strong> (máx.
+            {{ selectedArea().capacity }} pessoas)
+          </p>
+        </div>
+      </div>
+
+      @if (conflictError()) {
+        <div class="alert-banner alert-danger" role="alert">
+          <span>{{ conflictError() }}</span>
+        </div>
+      }
+
+      <form [formGroup]="bookingForm" (ngSubmit)="submitBooking()" novalidate>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="res-area" class="form-label">Espaço comum</label>
+            <select
+              id="res-area"
+              class="form-select"
+              formControlName="areaId"
+              (change)="onAreaChange(bookingForm.controls.areaId.value)"
+            >
+              @for (area of store.commonAreas; track area.id) {
+                <option [value]="area.id">{{ area.name }} (máx. {{ area.capacity }})</option>
+              }
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="res-date" class="form-label">Data</label>
+            <input id="res-date" type="date" class="form-input" formControlName="date" />
+            @if (bookingForm.controls.date.touched && bookingForm.controls.date.errors?.['minDate']) {
+              <span class="form-error">Escolha uma data a partir de 20/12/2026.</span>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="res-period" class="form-label">Período</label>
+            <select id="res-period" class="form-select" formControlName="period">
+              @for (period of periods; track period) {
+                <option [value]="period">{{ period }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="res-guests" class="form-label">Nº de convidados</label>
+            <input
+              id="res-guests"
+              type="number"
+              min="1"
+              [max]="selectedArea().capacity"
+              class="form-input"
+              formControlName="guests"
+            />
+            @if (
+              bookingForm.controls.guests.touched &&
+              bookingForm.controls.guests.errors?.['maxCapacity']
+            ) {
+              <span class="form-error">
+                Limite máximo para {{ selectedArea().name }} é de {{ selectedArea().capacity }} pessoas.
+              </span>
+            }
+            @if (bookingForm.controls.guests.touched && bookingForm.controls.guests.errors?.['min']) {
+              <span class="form-error">Informe ao menos 1 convidado.</span>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="res-unit" class="form-label">Unidade / Bloco</label>
+            <input id="res-unit" type="text" class="form-input" formControlName="unit" />
+            @if (bookingForm.controls.unit.touched && bookingForm.controls.unit.invalid) {
+              <span class="form-error">Informe a unidade responsável.</span>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="res-resident" class="form-label">Morador responsável</label>
+            <input id="res-resident" type="text" class="form-input" formControlName="residentName" />
+            @if (
+              bookingForm.controls.residentName.touched &&
+              bookingForm.controls.residentName.invalid
+            ) {
+              <span class="form-error">Informe o nome do morador.</span>
+            }
+          </div>
+
+          <div class="form-field full-width">
+            <label for="res-notes" class="form-label">Observações (opcional)</label>
+            <textarea
+              id="res-notes"
+              class="form-textarea"
+              formControlName="notes"
+              placeholder="Tipo de evento, horário de montagem ou observações à zeladoria..."
+            ></textarea>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Confirmar reserva</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Reservations List -->
+    <section class="card" aria-labelledby="booking-list-title">
+      <div class="card-header">
+        <div>
+          <h2 id="booking-list-title" class="card-title">Agenda de Reservas</h2>
+          <p class="card-subtitle">{{ filteredReservations().length }} registro(s) encontrado(s)</p>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <div class="form-field filter-select">
+          <label for="filter-area" class="sr-only">Filtrar por espaço</label>
+          <select
+            id="filter-area"
+            class="form-select"
+            [value]="filterAreaId()"
+            (change)="filterAreaId.set($any($event.target).value)"
+          >
+            <option value="all">Todos os espaços</option>
+            @for (area of store.commonAreas; track area.id) {
+              <option [value]="area.id">{{ area.name }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="chip-group" role="group" aria-label="Filtrar por status da reserva">
+          <button
+            type="button"
+            class="chip"
+            [class.active]="filterStatus() === 'all'"
+            (click)="filterStatus.set('all')"
+          >
+            Todas
+          </button>
+          <button
+            type="button"
+            class="chip"
+            [class.active]="filterStatus() === 'Confirmada'"
+            (click)="filterStatus.set('Confirmada')"
+          >
+            Confirmadas
+          </button>
+          <button
+            type="button"
+            class="chip"
+            [class.active]="filterStatus() === 'Cancelada'"
+            (click)="filterStatus.set('Cancelada')"
+          >
+            Canceladas
+          </button>
+        </div>
+      </div>
+
+      @if (filteredReservations().length === 0) {
+        <app-empty-state
+          icon="📅"
+          title="Nenhuma reserva para este filtro"
+          description="Tente selecionar outro espaço ou status."
+        />
+      } @else {
+        <div class="res-list">
+          @for (res of filteredReservations(); track res.id) {
+            <article class="res-item">
+              <div class="res-head">
+                <div>
+                  <h3 class="res-area">{{ getAreaName(res.areaId) }}</h3>
+                  <p class="res-sub">
+                    {{ formatDate(res.date) }} · Período: <strong>{{ res.period }}</strong>
+                  </p>
+                </div>
+                <app-status-badge
+                  [label]="res.status"
+                  [tone]="res.status === 'Confirmada' ? 'success' : 'neutral'"
+                />
+              </div>
+              <div class="res-details">
+                <span>{{ res.unit }} — {{ res.residentName }}</span>
+                <span>{{ res.guests }} convidados</span>
+              </div>
+              @if (res.notes) {
+                <p class="res-notes">{{ res.notes }}</p>
+              }
+              @if (res.status === 'Confirmada') {
+                <div class="res-actions">
+                  <button
+                    type="button"
+                    class="btn btn-danger btn-sm"
+                    (click)="cancelBooking(res.id)"
+                  >
+                    Cancelar reserva
+                  </button>
+                </div>
+              }
+            </article>
+          }
+        </div>
+      }
+    </section>
+  </div>
+</section>

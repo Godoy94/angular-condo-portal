@@ -1,0 +1,28 @@
+.charts-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.month-select-wrap {
+  min-width: 190px;
+}
+
+.tx-search {
+  margin-left: auto;
+  min-width: 220px;
+  flex: 1;
+  max-width: 320px;
+}
+
+@media (max-width: 960px) {
+  .charts-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tx-search {
+    margin-left: 0;
+    max-width: 100%;
+  }
+}

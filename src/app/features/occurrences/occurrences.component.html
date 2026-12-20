@@ -1,0 +1,233 @@
+<section aria-labelledby="occurrences-heading">
+  <div class="page-header">
+    <div>
+      <h1 id="occurrences-heading" class="page-title">Ocorrências</h1>
+      <p class="page-subtitle">
+        Abertura e acompanhamento de chamados de manutenção, segurança e convivência
+      </p>
+    </div>
+  </div>
+
+  <div class="occ-layout">
+    <!-- Open Issue Form -->
+    <section class="card" aria-labelledby="new-occ-title">
+      <div class="card-header">
+        <div>
+          <h2 id="new-occ-title" class="card-title">Abrir Nova Ocorrência</h2>
+          <p class="card-subtitle">Registrando como {{ store.activeProfile().name }}</p>
+        </div>
+      </div>
+
+      <form [formGroup]="occurrenceForm" (ngSubmit)="submitOccurrence()" novalidate>
+        <div class="form-grid">
+          <div class="form-field full-width">
+            <label for="occ-title" class="form-label">Título resumido</label>
+            <input
+              id="occ-title"
+              type="text"
+              class="form-input"
+              formControlName="title"
+              placeholder="Ex.: Lâmpada queimada no hall do 4º andar"
+            />
+            @if (occurrenceForm.controls.title.touched && occurrenceForm.controls.title.invalid) {
+              <span class="form-error">Informe um título com pelo menos 5 caracteres.</span>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="occ-category" class="form-label">Categoria</label>
+            <select id="occ-category" class="form-select" formControlName="category">
+              @for (cat of categories; track cat) {
+                <option [value]="cat">{{ cat }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="occ-priority" class="form-label">Prioridade</label>
+            <select id="occ-priority" class="form-select" formControlName="priority">
+              @for (prio of priorities; track prio) {
+                <option [value]="prio">{{ prio }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="form-field full-width">
+            <label for="occ-location" class="form-label">Local / Unidade</label>
+            <input
+              id="occ-location"
+              type="text"
+              class="form-input"
+              formControlName="location"
+              placeholder="Ex.: Bloco A — Hall do 4º andar"
+            />
+            @if (
+              occurrenceForm.controls.location.touched && occurrenceForm.controls.location.invalid
+            ) {
+              <span class="form-error">Informe o local da ocorrência.</span>
+            }
+          </div>
+
+          <div class="form-field full-width">
+            <label for="occ-desc" class="form-label">Descrição detalhada</label>
+            <textarea
+              id="occ-desc"
+              class="form-textarea"
+              formControlName="description"
+              placeholder="Detalhe o problema encontrado para agilizar o atendimento..."
+            ></textarea>
+            @if (
+              occurrenceForm.controls.description.touched &&
+              occurrenceForm.controls.description.invalid
+            ) {
+              <span class="form-error">Descreva o problema com pelo menos 10 caracteres.</span>
+            }
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Registrar ocorrência</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Occurrences List -->
+    <section class="card" aria-labelledby="occ-list-title">
+      <div class="card-header">
+        <div>
+          <h2 id="occ-list-title" class="card-title">Chamados do Condomínio</h2>
+          <p class="card-subtitle">{{ filteredOccurrences().length }} ocorrência(s) exibida(s)</p>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <div class="chip-group" role="group" aria-label="Filtrar por status">
+          <button
+            type="button"
+            class="chip"
+            [class.active]="statusFilter() === 'all'"
+            (click)="statusFilter.set('all')"
+          >
+            Todos
+          </button>
+          @for (st of statuses; track st) {
+            <button
+              type="button"
+              class="chip"
+              [class.active]="statusFilter() === st"
+              (click)="statusFilter.set(st)"
+            >
+              {{ st }}
+            </button>
+          }
+        </div>
+
+        <div class="chip-group" role="group" aria-label="Filtrar por prioridade">
+          <button
+            type="button"
+            class="chip"
+            [class.active]="priorityFilter() === 'all'"
+            (click)="priorityFilter.set('all')"
+          >
+            Todas prioridades
+          </button>
+          @for (prio of priorities; track prio) {
+            <button
+              type="button"
+              class="chip"
+              [class.active]="priorityFilter() === prio"
+              (click)="priorityFilter.set(prio)"
+            >
+              {{ prio }}
+            </button>
+          }
+        </div>
+      </div>
+
+      @if (filteredOccurrences().length === 0) {
+        <app-empty-state
+          icon="🛠️"
+          title="Nenhuma ocorrência encontrada"
+          description="Não há chamados correspondentes aos filtros selecionados."
+        />
+      } @else {
+        <div class="occ-list">
+          @for (occ of filteredOccurrences(); track occ.id) {
+            <article class="occ-item">
+              <div class="occ-top">
+                <div class="occ-badges">
+                  <app-status-badge [label]="occ.category" tone="neutral" />
+                  <app-status-badge
+                    [label]="'Prioridade ' + occ.priority"
+                    [tone]="getPriorityTone(occ.priority)"
+                  />
+                  <app-status-badge [label]="occ.status" [tone]="getStatusTone(occ.status)" />
+                </div>
+
+                @if (store.isSindico()) {
+                  <div class="status-control">
+                    <label [for]="'status-' + occ.id" class="sr-only">Alterar status</label>
+                    <select
+                      [id]="'status-' + occ.id"
+                      class="form-select status-select"
+                      [value]="occ.status"
+                      (change)="changeStatus(occ.id, $event)"
+                    >
+                      @for (st of statuses; track st) {
+                        <option [value]="st">{{ st }}</option>
+                      }
+                    </select>
+                  </div>
+                }
+              </div>
+
+              <h3 class="occ-title">{{ occ.title }}</h3>
+              <p class="occ-loc">📍 {{ occ.location }}</p>
+              <p class="occ-desc">{{ occ.description }}</p>
+              <div class="occ-meta">
+                <span>Aberto por {{ occ.reportedBy }} ({{ occ.unit }})</span>
+                <span>{{ formatDateTime(occ.createdAt) }}</span>
+              </div>
+
+              <!-- Follow-up comments -->
+              <div class="comments-box">
+                @if (occ.comments.length > 0) {
+                  <ul class="comment-list">
+                    @for (cmt of occ.comments; track cmt.id) {
+                      <li class="comment-item">
+                        <div class="comment-head">
+                          <strong>{{ cmt.author }}</strong>
+                          <span>{{ formatDateTime(cmt.createdAt) }}</span>
+                        </div>
+                        <p>{{ cmt.text }}</p>
+                      </li>
+                    }
+                  </ul>
+                }
+
+                <div class="comment-form">
+                  <label [for]="'cmt-' + occ.id" class="sr-only">Adicionar comentário</label>
+                  <input
+                    [id]="'cmt-' + occ.id"
+                    type="text"
+                    class="form-input"
+                    [value]="getCommentDraft(occ.id)"
+                    (input)="onCommentInput(occ.id, $event)"
+                    placeholder="Adicionar atualização ou comentário..."
+                  />
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    (click)="addComment(occ.id)"
+                  >
+                    Enviar
+                  </button>
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+  </div>
+</section>

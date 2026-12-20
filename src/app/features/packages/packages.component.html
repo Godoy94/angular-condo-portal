@@ -1,0 +1,229 @@
+<section aria-labelledby="packages-heading">
+  <div class="page-header">
+    <div>
+      <h1 id="packages-heading" class="page-title">Portaria & Encomendas</h1>
+      <p class="page-subtitle">
+        Recebimento de entregas com geração automática de código de retirada de 6 dígitos
+      </p>
+    </div>
+  </div>
+
+  <div class="pkg-layout">
+    <!-- Register incoming package -->
+    <section class="card" aria-labelledby="register-pkg-title">
+      <div class="card-header">
+        <div>
+          <h2 id="register-pkg-title" class="card-title">Registrar Nova Encomenda</h2>
+          <p class="card-subtitle">Cadastro rápido pela portaria 24h</p>
+        </div>
+      </div>
+
+      <form [formGroup]="packageForm" (ngSubmit)="submitPackage()" novalidate>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="pkg-unit" class="form-label">Unidade / Bloco</label>
+            <input
+              id="pkg-unit"
+              type="text"
+              class="form-input"
+              formControlName="unit"
+              placeholder="Ex.: 402 · Bloco A"
+            />
+            @if (packageForm.controls.unit.touched && packageForm.controls.unit.invalid) {
+              <span class="form-error">Informe a unidade destinatária.</span>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="pkg-resident" class="form-label">Morador destinatário</label>
+            <input
+              id="pkg-resident"
+              type="text"
+              class="form-input"
+              formControlName="residentName"
+              placeholder="Nome completo"
+            />
+            @if (
+              packageForm.controls.residentName.touched &&
+              packageForm.controls.residentName.invalid
+            ) {
+              <span class="form-error">Informe o nome do morador.</span>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="pkg-carrier" class="form-label">Transportadora</label>
+            <select id="pkg-carrier" class="form-select" formControlName="carrier">
+              @for (c of carriers; track c) {
+                <option [value]="c">{{ c }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="pkg-tracking" class="form-label">Código de rastreio</label>
+            <input
+              id="pkg-tracking"
+              type="text"
+              class="form-input"
+              formControlName="trackingCode"
+              placeholder="Ex.: MLB-12345678BR"
+            />
+            @if (
+              packageForm.controls.trackingCode.touched &&
+              packageForm.controls.trackingCode.invalid
+            ) {
+              <span class="form-error">Informe o código de rastreio (mín. 4 caracteres).</span>
+            }
+          </div>
+
+          <div class="form-field full-width">
+            <label for="pkg-notes" class="form-label">Observação (opcional)</label>
+            <input
+              id="pkg-notes"
+              type="text"
+              class="form-input"
+              formControlName="notes"
+              placeholder="Ex.: Caixa grande na prateleira B, frágil..."
+            />
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Registrar e gerar código</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Packages List -->
+    <section class="card" aria-labelledby="pkg-list-title">
+      <div class="card-header">
+        <div>
+          <h2 id="pkg-list-title" class="card-title">Controle de Entregas</h2>
+          <p class="card-subtitle">
+            {{ store.pendingPackagesCount() }} aguardando retirada · {{ filteredPackages().length }}
+            exibida(s)
+          </p>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <div class="chip-group" role="group" aria-label="Filtrar encomendas por status">
+          <button
+            type="button"
+            class="chip"
+            [class.active]="statusFilter() === 'all'"
+            (click)="statusFilter.set('all')"
+          >
+            Todas
+          </button>
+          <button
+            type="button"
+            class="chip"
+            [class.active]="statusFilter() === 'Aguardando retirada'"
+            (click)="statusFilter.set('Aguardando retirada')"
+          >
+            Aguardando retirada
+          </button>
+          <button
+            type="button"
+            class="chip"
+            [class.active]="statusFilter() === 'Retirada'"
+            (click)="statusFilter.set('Retirada')"
+          >
+            Retiradas
+          </button>
+        </div>
+
+        <div class="pkg-search">
+          <label for="pkg-search-input" class="sr-only">Buscar encomenda</label>
+          <input
+            id="pkg-search-input"
+            type="search"
+            class="form-input"
+            [value]="searchQuery()"
+            (input)="onSearchInput($event)"
+            placeholder="Unidade, morador ou código..."
+          />
+        </div>
+      </div>
+
+      @if (filteredPackages().length === 0) {
+        <app-empty-state
+          icon="📦"
+          title="Nenhuma encomenda encontrada"
+          description="Altere o filtro ou termo de busca para visualizar outros registros."
+        />
+      } @else {
+        <div class="pkg-list">
+          @for (pkg of filteredPackages(); track pkg.id) {
+            <article class="pkg-item">
+              <div class="pkg-top">
+                <div>
+                  <h3 class="pkg-unit">{{ pkg.unit }} — {{ pkg.residentName }}</h3>
+                  <p class="pkg-meta">
+                    {{ pkg.carrier }} · Rastreio: <strong>{{ pkg.trackingCode }}</strong>
+                  </p>
+                </div>
+                <app-status-badge
+                  [label]="pkg.status"
+                  [tone]="pkg.status === 'Aguardando retirada' ? 'warning' : 'success'"
+                />
+              </div>
+
+              <div class="pkg-code-row">
+                <span class="pickup-code" [attr.aria-label]="'Código de retirada ' + pkg.pickupCode">
+                  Código: <strong>{{ pkg.pickupCode }}</strong>
+                </span>
+                <span class="pkg-date">Recebida em {{ formatDateTime(pkg.receivedAt) }}</span>
+              </div>
+
+              @if (pkg.notes) {
+                <p class="pkg-notes">{{ pkg.notes }}</p>
+              }
+
+              @if (pkg.status === 'Retirada' && pkg.pickedUpBy) {
+                <div class="picked-info">
+                  ✓ Retirada por <strong>{{ pkg.pickedUpBy }}</strong> em
+                  {{ formatDateTime(pkg.pickedUpAt || pkg.receivedAt) }}
+                </div>
+              } @else if (activePickupId() === pkg.id) {
+                <div class="pickup-inline">
+                  <label [for]="'pickup-name-' + pkg.id" class="sr-only">Nome de quem retirou</label>
+                  <input
+                    [id]="'pickup-name-' + pkg.id"
+                    type="text"
+                    class="form-input"
+                    [value]="pickupName()"
+                    (input)="onPickupNameInput($event)"
+                    placeholder="Nome de quem retirou..."
+                  />
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    (click)="confirmPickup(pkg.id)"
+                  >
+                    Salvar
+                  </button>
+                  <button type="button" class="btn btn-ghost btn-sm" (click)="cancelPickup()">
+                    Cancelar
+                  </button>
+                </div>
+              } @else {
+                <div class="pkg-actions">
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    (click)="startPickup(pkg.id, pkg.residentName)"
+                  >
+                    Confirmar retirada
+                  </button>
+                </div>
+              }
+            </article>
+          }
+        </div>
+      }
+    </section>
+  </div>
+</section>

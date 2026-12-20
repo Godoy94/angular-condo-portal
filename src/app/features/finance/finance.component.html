@@ -1,0 +1,175 @@
+<section aria-labelledby="finance-heading">
+  <div class="page-header">
+    <div>
+      <h1 id="finance-heading" class="page-title">Prestação de Contas</h1>
+      <p class="page-subtitle">
+        Transparência mensal de receitas, despesas, fundo de reserva e inadimplência
+      </p>
+    </div>
+    <button type="button" class="btn btn-primary" (click)="exportCsv()">
+      ⬇ Exportar CSV
+    </button>
+  </div>
+
+  <!-- Summary KPIs -->
+  <div class="kpi-grid" aria-label="Resumo financeiro do período">
+    <article class="kpi-card kpi-accent-success">
+      <span class="kpi-label">Total de receitas</span>
+      <span class="kpi-value">{{ formatBRL(currentMonthSummary().receitas) }}</span>
+      <span class="kpi-meta">{{ currentMonthSummary().label }}</span>
+    </article>
+
+    <article class="kpi-card kpi-accent-danger">
+      <span class="kpi-label">Total de despesas</span>
+      <span class="kpi-value">{{ formatBRL(currentMonthSummary().despesas) }}</span>
+      <span class="kpi-meta">{{ currentMonthSummary().label }}</span>
+    </article>
+
+    <article class="kpi-card kpi-accent-primary">
+      <span class="kpi-label">Saldo do período</span>
+      <span class="kpi-value">{{ formatBRL(currentMonthSummary().saldo) }}</span>
+      <span class="kpi-meta">
+        {{ currentMonthSummary().saldo >= 0 ? 'Resultado superavitário' : 'Resultado deficitário' }}
+      </span>
+    </article>
+
+    <article class="kpi-card kpi-accent-warning">
+      <span class="kpi-label">Inadimplência</span>
+      <span class="kpi-value">{{ currentMonthSummary().inadimplenciaPct }}%</span>
+      <span class="kpi-meta">Sobre 80 unidades totais</span>
+    </article>
+  </div>
+
+  <!-- Charts Grid -->
+  <div class="charts-grid">
+    <section class="card" aria-labelledby="chart-balance-title">
+      <div class="card-header">
+        <div>
+          <h2 id="chart-balance-title" class="card-title">Receitas × Despesas</h2>
+          <p class="card-subtitle">Evolução mensal do fluxo de caixa condominial</p>
+        </div>
+      </div>
+      <app-finance-bar-chart [data]="store.monthlySummaries()" />
+    </section>
+
+    <section class="card" aria-labelledby="chart-cat-title">
+      <div class="card-header">
+        <div>
+          <h2 id="chart-cat-title" class="card-title">Despesas por Categoria</h2>
+          <p class="card-subtitle">Distribuição em {{ currentMonthSummary().label }}</p>
+        </div>
+      </div>
+      <app-category-bars-chart [items]="categoryBreakdown()" />
+    </section>
+  </div>
+
+  <!-- Transactions Table -->
+  <section class="card" aria-labelledby="tx-table-title">
+    <div class="card-header">
+      <div>
+        <h2 id="tx-table-title" class="card-title">Lançamentos Detalhados</h2>
+        <p class="card-subtitle">{{ filteredTransactions().length }} lançamento(s) encontrado(s)</p>
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <div class="month-select-wrap">
+        <label for="finance-month" class="sr-only">Selecionar mês</label>
+        <select
+          id="finance-month"
+          class="form-select"
+          [value]="selectedMonth()"
+          (change)="onMonthChange($event)"
+        >
+          <option value="all">Todos os meses (6 meses)</option>
+          @for (m of store.availableMonths(); track m) {
+            <option [value]="m">{{ formatMonth(m) }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="chip-group" role="group" aria-label="Filtrar por tipo de lançamento">
+        <button
+          type="button"
+          class="chip"
+          [class.active]="selectedType() === 'all'"
+          (click)="selectedType.set('all')"
+        >
+          Todos
+        </button>
+        <button
+          type="button"
+          class="chip"
+          [class.active]="selectedType() === 'Receita'"
+          (click)="selectedType.set('Receita')"
+        >
+          Receitas
+        </button>
+        <button
+          type="button"
+          class="chip"
+          [class.active]="selectedType() === 'Despesa'"
+          (click)="selectedType.set('Despesa')"
+        >
+          Despesas
+        </button>
+      </div>
+
+      <div class="tx-search">
+        <label for="tx-search-input" class="sr-only">Buscar lançamento</label>
+        <input
+          id="tx-search-input"
+          type="search"
+          class="form-input"
+          [value]="searchQuery()"
+          (input)="onSearchInput($event)"
+          placeholder="Buscar descrição ou categoria..."
+        />
+      </div>
+    </div>
+
+    @if (filteredTransactions().length === 0) {
+      <app-empty-state
+        icon="📊"
+        title="Nenhum lançamento encontrado"
+        description="Ajuste o mês, tipo ou termo de busca para visualizar outros registros."
+      />
+    } @else {
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Data</th>
+              <th scope="col">Descrição</th>
+              <th scope="col">Categoria</th>
+              <th scope="col">Tipo</th>
+              <th scope="col" class="text-right">Valor</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (tx of filteredTransactions(); track tx.id) {
+              <tr>
+                <td>{{ formatDate(tx.date) }}</td>
+                <td>{{ tx.description }}</td>
+                <td><app-status-badge [label]="tx.category" tone="neutral" /></td>
+                <td>
+                  <app-status-badge
+                    [label]="tx.type"
+                    [tone]="tx.type === 'Receita' ? 'success' : 'danger'"
+                  />
+                </td>
+                <td
+                  class="text-right"
+                  [class.amount-positive]="tx.type === 'Receita'"
+                  [class.amount-negative]="tx.type === 'Despesa'"
+                >
+                  {{ tx.type === 'Receita' ? '+' : '-' }} {{ formatBRL(tx.amount) }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</section>

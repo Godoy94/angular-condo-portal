@@ -1,0 +1,98 @@
+.pkg-layout {
+  display: grid;
+  grid-template-columns: 0.95fr 1.25fr;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.pkg-search {
+  flex: 1;
+  min-width: 200px;
+}
+
+.pkg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.pkg-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.95rem;
+  background: var(--surface-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.pkg-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.pkg-unit {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.pkg-meta {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.pkg-code-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+}
+
+.pickup-code {
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.pkg-date {
+  color: var(--text-subtle);
+  font-size: 0.78rem;
+}
+
+.pkg-notes {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.picked-info {
+  font-size: 0.8rem;
+  color: var(--success-text);
+  background: var(--success-soft);
+  padding: 0.45rem 0.65rem;
+  border-radius: 6px;
+}
+
+.pickup-inline {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+  margin-top: 0.25rem;
+}
+
+.pkg-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.2rem;
+}
+
+@media (max-width: 960px) {
+  .pkg-layout {
+    grid-template-columns: 1fr;
+  }
+}
